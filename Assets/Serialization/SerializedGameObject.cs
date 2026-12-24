@@ -76,8 +76,10 @@ public static class JsonSerializer {
     TransformStruct thisTransform = new TransformStruct();
     thisTransform.name = inObject.name;
     thisTransform.instanceID = inObject.GetInstanceID();
-    thisTransform.localPosition = inObject.position;
-    thisTransform.localRotation = inObject.rotation;
+    //The first transform will be recreated without a parent, so its local pose is its pose in the world
+    bool isRoot = transforms.Count == 0;
+    thisTransform.localPosition = isRoot ? inObject.position : inObject.localPosition;
+    thisTransform.localRotation = isRoot ? inObject.rotation : inObject.localRotation;
     thisTransform.localScale = inObject.localScale;
 
     //Count up the valid components
