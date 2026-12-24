@@ -109,7 +109,7 @@ namespace AutoDiff {
     #endregion
 
     public override string ToString() {
-      return string.Format("("+x.Value+", "+ y.Value + ", " + z.Value + "){"+ x.Derivative + ", " + y.Derivative + ", " + z.Derivative + "}");
+      return "(" + x.Value + ", " + y.Value + ", " + z.Value + "){" + x.Derivative + ", " + y.Derivative + ", " + z.Derivative + "}";
     }
   }
 }
