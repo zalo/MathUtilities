@@ -261,12 +261,6 @@ public static class JsonSerializer {
               UnityEngine.Object referencedComponent;
               if (referenceDictionary.TryGetValue(JsonUtility.FromJson<PrimitiveWrapper<int>>(component.enginePropertyValues[i]).value__, out referencedComponent)) {
                 info.SetValue(toFill, referencedComponent, null);
-                if (toFill is MeshFilter){// && info.Name == "sharedMesh") {
-                  Debug.Log("SHARED MESH COMPONENT: " + info.Name);/// referencedComponent.GetInstanceID());
-                  //MeshFilter filter = toFill as MeshFilter;
-                  //filter.mesh = referencedComponent as Mesh;
-                }
-                Debug.Log("MESH FILTER?: " + (toFill as Component).name);
               }
             } catch {
               Debug.LogWarning(toFill.name + "'s " + info.Name + "'s reference failed to serialize with: \n" + e, toFill);

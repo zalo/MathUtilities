@@ -1,5 +1,6 @@
 ﻿using UnityEngine;
-public class VelocityConstraint : MonoBehaviour {
+//Keeps two Rigidbodies within a distance of each other by adjusting their velocities
+public class PhysXDistanceConstraint : MonoBehaviour {
   Rigidbody body;
   public Rigidbody otherBody;
   public float Dist = 1f;
