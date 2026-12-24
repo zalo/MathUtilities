@@ -20,7 +20,8 @@ public class CCDIKDemo : MonoBehaviour {
     if (instant) {
       for (int j = 0; j < 4; j++) {
         for (int i = joints.Length - 2; i >= 0; i--) {
-          joints[i].rotation = joints[i].rotation * Quaternion.FromToRotation(joints[joints.Length - 1].position - joints[i].position, target.position - joints[i].position);
+          //These directions are in world space, so the rotation between them goes on the left
+          joints[i].rotation = Quaternion.FromToRotation(joints[joints.Length - 1].position - joints[i].position, target.position - joints[i].position) * joints[i].rotation;
         }
       }
     } else {
@@ -29,7 +30,7 @@ public class CCDIKDemo : MonoBehaviour {
         if (currentJoint == 0) { status.text = "Iteration: " + ++iterationNumber; }
         currentJoint = (currentJoint != 0) ? currentJoint - 1 : joints.Length - 2;
         origin = joints[currentJoint].rotation;
-        destination = origin * Quaternion.FromToRotation(joints[joints.Length - 1].position - joints[currentJoint].position, target.position - joints[currentJoint].position);
+        destination = Quaternion.FromToRotation(joints[joints.Length - 1].position - joints[currentJoint].position, target.position - joints[currentJoint].position) * origin;
         progress = 0f;
       }
 
