@@ -18,10 +18,11 @@ public static class Constraints {
     transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.FromToRotation(transform.position - oldPoint, transform.position - newPoint) * transform.rotation, alpha);
   }
 
-  public static Vector3 ConstrainToCone(this Vector3 point, Vector3 origin, Vector3 normalDirection, float minDot) {
-    return (point - origin).ConstrainToNormal(normalDirection, minDot) + origin;
+  public static Vector3 ConstrainToCone(this Vector3 point, Vector3 origin, Vector3 normalDirection, float maxAngle) {
+    return (point - origin).ConstrainToNormal(normalDirection, maxAngle) + origin;
   }
 
+  //maxAngle is in degrees
   public static Vector3 ConstrainToNormal(this Vector3 direction, Vector3 normalDirection, float maxAngle) {
     if (maxAngle <= 0f) return normalDirection.normalized * direction.magnitude; if (maxAngle >= 180f) return direction;
     float angle = Mathf.Acos(Mathf.Clamp(Vector3.Dot(direction.normalized, normalDirection.normalized), -1f, 1f)) * Mathf.Rad2Deg;
@@ -69,8 +70,14 @@ public static class Constraints {
     return magnitude > radius ? onSegment + (displacement.normalized * radius) : position;
   }
 
+  //The offset from the center of a capsule to the center of one of its round ends (in the capsule's local space)
+  public static Vector3 CapsuleEndOffset(CapsuleCollider collider) {
+    Vector3 axis = collider.direction == 0 ? Vector3.right : (collider.direction == 1 ? Vector3.up : Vector3.forward);
+    return axis * Mathf.Max(0f, (collider.height * 0.5f) - collider.radius);
+  }
+
   public static Vector3 ClosestPointOnCapsule(this Vector3 point, CapsuleCollider collider) {
-    Vector3 offset = (collider.direction == 0 ? Vector3.right : Vector3.up) * Mathf.Clamp01((collider.height * 0.5f) - collider.radius);
+    Vector3 offset = CapsuleEndOffset(collider);
     Vector3 onSegment = ConstrainToSegment(point, collider.transform.TransformPoint(collider.center + offset), collider.transform.TransformPoint(collider.center - offset));
     return onSegment + ((point - onSegment).normalized * collider.radius);
   }
@@ -103,7 +110,7 @@ public static class Constraints {
 
   //Ack late night function; horrible horrible code
   public static Vector4 ClosestPointCapsuleOnPlane(CapsuleCollider collider, Vector3 point, Vector3 normal) {
-    Vector3 offset = (collider.direction == 0 ? Vector3.right : Vector3.up) * Mathf.Clamp01((collider.height * 0.5f) - collider.radius);
+    Vector3 offset = CapsuleEndOffset(collider);
 
     Vector3 capsuleEnd = collider.transform.TransformPoint(collider.center + offset);
     Vector4 planeCandidate1 = Vector3.ProjectOnPlane(capsuleEnd - point, normal) + point;
@@ -177,7 +184,7 @@ public static class Constraints {
 
   public static void RotateAroundPivot(this Transform transform, Vector3 pivot, Quaternion rotation, float alpha = 1f) {
     Quaternion toRotate = Quaternion.Slerp(Quaternion.identity, rotation, alpha);
-    transform.position = transform.position.RotateAroundPivot(pivot, rotation);
+    transform.position = transform.position.RotateAroundPivot(pivot, toRotate);
     transform.rotation = toRotate * transform.rotation;
   }
 
