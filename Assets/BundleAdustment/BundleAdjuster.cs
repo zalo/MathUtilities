@@ -5,6 +5,7 @@ public class BundleAdjuster : MonoBehaviour {
 
   public Transform[] cameras;
   Vector3[][] rayDirections;
+  float baseline;
 
   KabschSolver solver = new KabschSolver();
   Vector4[] inPoints; Vector3[] refPoints;
@@ -12,6 +13,7 @@ public class BundleAdjuster : MonoBehaviour {
     inPoints = new Vector4[features.Length];
     refPoints = new Vector3[features.Length];
     rayDirections = new Vector3[2][];
+    baseline = Vector3.Distance(cameras[0].position, cameras[1].position);
 
     for (int cameraIndex = 0; cameraIndex < 2; cameraIndex++) {
       rayDirections[cameraIndex] = new Vector3[features.Length];
@@ -41,8 +43,13 @@ public class BundleAdjuster : MonoBehaviour {
       }
 
       Matrix4x4 iterationStep = solver.SolveKabsch(refPoints, inPoints, true);
-      cameras[1].position += iterationStep.GetVector3();
+      //(This transform rotates around the world's origin, so it moves the camera's position as well)
+      cameras[1].position = iterationStep.MultiplyPoint3x4(cameras[1].position);
       cameras[1].rotation = iterationStep.GetQuaternion() * cameras[1].rotation;
+
+      //Two cameras can't tell a small nearby scene from a big faraway one, so the distance between them must be given.
+      //Without this, the rotation is still right, but the camera stops at an arbitrary distance.
+      cameras[1].position = cameras[1].position.ConstrainDistance(cameras[0].position, baseline);
     }
   }
 
