@@ -9,6 +9,8 @@ public class AccelerationDamping : MonoBehaviour {
 
   void Start() {
     body = GetComponent<Rigidbody>();
+    position = body.position;
+    rotation = body.rotation;
   }
 
 	void FixedUpdate () {
@@ -33,7 +35,9 @@ public class AccelerationDamping : MonoBehaviour {
     velocity = body.velocity;
 
 
-    body.rotation = Quaternion.Slerp(body.rotation, Quaternion.Euler(angularVelocity*Time.fixedDeltaTime)*rotation, dampingRatio);
+    //Angular velocity is an axis to spin around, and its length is the speed in radians per second
+    Quaternion predictedRotation = Quaternion.AngleAxis(angularVelocity.magnitude * Mathf.Rad2Deg * Time.fixedDeltaTime, angularVelocity) * rotation;
+    body.rotation = Quaternion.Slerp(body.rotation, predictedRotation, dampingRatio);
     transform.rotation = body.rotation;
     rotation = body.rotation;
     body.angularVelocity = Vector3.Lerp(body.angularVelocity, angularVelocity, dampingRatio);
