@@ -29,7 +29,7 @@ public static class Verlet {
     return Mathf.Abs(sum);
   }
 
-  //Mesh Volume: Sum the areas of the triangles formed by the three triangle vertices
+  //Mesh Surface Area: Sum the areas of the triangles formed by the three triangle vertices
   public static float SurfaceAreaOfMesh(NativeArray<Vector3> vertices, NativeArray<Vector3Int> triangles) {
     float sum = 0f;
     for (int i = 0; i < triangles.Length; i++) {
@@ -40,6 +40,11 @@ public static class Verlet {
 
   //Recalculate Normals without allocating garbage
   public static void RecalculateNormalsNonAlloc(NativeArray<Vector3> vertices, NativeArray<Vector3Int> triangles, ref NativeArray<Vector3> normals) {
+    //Clear out the old normals first, otherwise they'd be averaged in with the new ones
+    for (int i = 0; i < normals.Length; i++) {
+      normals[i] = Vector3.zero;
+    }
+
     for (int i = 0; i < triangles.Length; i++) {
       Vector3 normal = Vector3.Cross(vertices[triangles[i].x] - vertices[triangles[i].y], vertices[triangles[i].x] - vertices[triangles[i].z]);
       normals[triangles[i].x] += normal;
@@ -56,10 +61,17 @@ public static class Verlet {
   public static void RecalculateNormalsAlloc(NativeArray<Vector3> vertices, NativeArray<Vector3Int> triangles, ref NativeArray<Vector3> normals) {
     Mesh tempMesh = new Mesh();
     tempMesh.vertices = vertices.ToArray();
-    //tempMesh.triangles = triangles.ToArray(); //BROKEN TODO FIX LATER
+    int[] tempTriangles = new int[triangles.Length * 3];
+    for (int i = 0; i < triangles.Length; i++) {
+      tempTriangles[(i * 3)    ] = triangles[i].x;
+      tempTriangles[(i * 3) + 1] = triangles[i].y;
+      tempTriangles[(i * 3) + 2] = triangles[i].z;
+    }
+    tempMesh.triangles = tempTriangles;
     tempMesh.RecalculateNormals();
     Vector3[] tempNorm = tempMesh.normals;
     for (int i = 0; i < normals.Length; i++) { normals[i] = tempNorm[i]; }
+    UnityEngine.Object.DestroyImmediate(tempMesh); //Unlike C# objects, Meshes stick around until they're destroyed
   }
 
   public static void setVolume(float desiredVolume, NativeArray<Vector3> verts, NativeArray<Vector3> normals, NativeArray<Vector3Int> triangles, float surfaceArea = 0f, bool equality = true, bool fastButGarbage = true, bool explosionResistance = true) {

@@ -551,7 +551,8 @@ public class SoftbodyJobified : MonoBehaviour {
     if (collideWithOtherSoftbodies) {
       foreach (SoftbodyJobified softbody in s_softBodies) {
         if (softbody != this) {
-          Vector3 midPoint = Vector3.Lerp(transform.position, softbody.transform.position, (radius / softbody.radius) * 0.5f);
+          //Split the space between the two bodies in proportion to their radii
+          Vector3 midPoint = Vector3.Lerp(transform.position, softbody.transform.position, radius / (radius + softbody.radius));
           previousHandle = new VoronoiCollideJob() {
             bodyVerts = softbodyData.bodyVerts,
             prevBodyVerts = softbodyData.prevBodyVerts,
