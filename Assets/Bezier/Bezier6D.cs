@@ -38,7 +38,7 @@ public class Bezier6D : MonoBehaviour {
     if (poseHistory.Count > 0) {
       for (int i = 1; i < poseHistory.Count; i++) {
         Gizmos.color = Color.white;
-        Matrix4x4 warpedPose = FromMatrixExtension.Lerp(Matrix4x4.identity, correction, ((float)i / poseHistory.Count)) * poseHistory[i];
+        Matrix4x4 warpedPose = FromMatrixExtension.Lerp(Matrix4x4.identity, correction, (float)i / (poseHistory.Count - 1)) * poseHistory[i];
         Gizmos.DrawSphere(poseHistory[i].MultiplyPoint3x4(Vector3.zero), 0.1f);
         
         Vector3 origin  = warpedPose.MultiplyPoint3x4(Vector3.zero);

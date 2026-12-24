@@ -18,7 +18,9 @@ public class Bezier : MonoBehaviour {
 
 	// Use this for initialization
 	void Start () {
+    //The history starts with the first position, and every entry after that is an offset from the previous one
     deltaPoseHistory.Add(transform.position);
+    curFinalPos = transform.position;
 	}
 	
 	// Update is called once per frame
@@ -35,14 +37,16 @@ public class Bezier : MonoBehaviour {
 
   public void OnDrawGizmos() {
     if (deltaPoseHistory.Count > 0) {
-      Vector3 curPos = deltaPoseHistory[0];
-      for (int i = 1; i < deltaPoseHistory.Count; i++) {
+      Vector3 curPos = Vector3.zero;
+      for (int i = 0; i < deltaPoseHistory.Count; i++) {
+        curPos += deltaPoseHistory[i];
+
+        //Blend in the correction from none of it (at the first point) to all of it (at the last point)
+        float alpha = (float)i / Mathf.Max(1, deltaPoseHistory.Count - 1);
         Gizmos.color = Color.red;
-        Gizmos.DrawSphere(curPos + (correction * ((float)i / deltaPoseHistory.Count)), 0.1f);
+        Gizmos.DrawSphere(curPos + (correction * alpha), 0.1f);
         Gizmos.color = Color.green;
         Gizmos.DrawSphere(curPos, 0.1f);
-
-        curPos += deltaPoseHistory[i];
       }
     }
   }
