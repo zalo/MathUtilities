@@ -24,7 +24,7 @@ public class LAPTest : MonoBehaviour {
 
     for (int i = 0; i < pointsA.Count; i++) {
       for (int j = 0; j < pointsB.Count; j++) {
-        distanceMatrix[i, j] = i != j ? Vector3.Distance(pointsA[i], pointsB[j]) : float.PositiveInfinity;
+        distanceMatrix[i, j] = Vector3.Distance(pointsA[i], pointsB[j]);
       }
     }
 

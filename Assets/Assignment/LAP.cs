@@ -20,33 +20,48 @@
 // From: http://www.magiclogic.com/assignment.html
 
 public static class LAP {
-  const float BIG = 10000f;
   public static float lap(this float[,] assigncost,
                                out int[] rowsol)
 
   // input:
-  // dim        - problem size
-  // assigncost - cost matrix
+  // assigncost - cost matrix (use float.PositiveInfinity for pairs that must not be matched)
 
   // output:
-  // rowsol     - column assigned to row in solution (except when more columns than rows)
+  // rowsol     - column assigned to row in solution
+  //              (when there are more rows than columns, this is the row assigned to each column instead)
+  // returns the total cost of the assignment
 
   {
-    //---Added for compatibility with non-square arrays---
-    int dim;  bool flip = false;
-    if (assigncost.GetLength(0) != assigncost.GetLength(1)) {
-      dim = assigncost.GetLength(0) > assigncost.GetLength(1) ? assigncost.GetLength(0) : assigncost.GetLength(1);
-      float[,] squareCost = new float[dim, dim];
-      for(int it = 0; it < dim; it++) {
-        for(int jt = 0; jt < dim; jt++) {
-          squareCost[it, jt] = (it < assigncost.GetLength(0) && jt < assigncost.GetLength(1)) ? assigncost[it, jt] : BIG;
-        }
-      }
+    //---Added for compatibility with non-square arrays and forbidden pairs---
+    float[,] originalcost = assigncost;
+    int rows = assigncost.GetLength(0), columns = assigncost.GetLength(1);
+    int dim = System.Math.Max(rows, columns);
+    bool flip = rows > columns;
 
-      flip = assigncost.GetLength(0) > assigncost.GetLength(1);
-      assigncost = squareCost;
-    } else {
-      dim = assigncost.GetLength(0);
+    // The solver does arithmetic with the costs, so infinity won't do.  Instead, give forbidden pairs
+    // a cost that is worse than any full assignment which is made out of allowed pairs.
+    float mincost = float.PositiveInfinity, maxcost = float.NegativeInfinity;
+    foreach (float cost in assigncost) {
+      if (!float.IsInfinity(cost)) {
+        mincost = System.Math.Min(mincost, cost);
+        maxcost = System.Math.Max(maxcost, cost);
+      }
+    }
+    float forbiddencost = maxcost + ((maxcost - mincost + 1f) * dim);
+
+    // Pad the matrix out to a square with free pairs. Every assignment uses
+    // the same number of these, so they don't change which one is the best.
+    assigncost = new float[dim, dim];
+    for (int it = 0; it < rows; it++) {
+      for (int jt = 0; jt < columns; jt++) {
+        assigncost[it, jt] = float.IsInfinity(originalcost[it, jt]) ? forbiddencost : originalcost[it, jt];
+      }
+    }
+
+    // There's only one way to match a single pair (and the solver needs a second choice to compare against)
+    if (dim == 1) {
+      rowsol = new int[1];
+      return originalcost[0, 0];
     }
     //---*---
 
@@ -55,17 +70,16 @@ public static class LAP {
     int[] pred, free, collist, matches, colsol;
     int j, j1, j2 = 0, endofpath = 0, last = 0, low, up;
     float min = 0f, h, umin, usubmin, v2;
-    float[] d, u, v;
+    float[] d, v;
 
     free = new int[dim];       // list of unassigned rows.
     collist = new int[dim];    // list of columns to be scanned in various ways.
     matches = new int[dim];    // counts how many times a row could be assigned.
     d = new float[dim];        // 'cost-distance' in augmenting path calculation.
     pred = new int[dim];       // row-predecessor of column in augmenting/alternating path.
-    u = new float[dim];        // dual variables, row reduction numbers
     v = new float[dim];        // dual variables, column reduction numbers
     rowsol = new int[dim];     // column assigned to row in solution
-    colsol = new int[dim];     // row assigned to column in solution - UNUSED
+    colsol = new int[dim];     // row assigned to column in solution
 
     // init how many times a row will be assigned in the column reduction.
     for (i = 0; i < dim; i++)
@@ -100,7 +114,7 @@ public static class LAP {
         if (matches[i] == 1)   // transfer reduction from rows that are assigned once.
         {
         j1 = rowsol[i];
-        min = BIG;
+        min = float.PositiveInfinity;
         for (j = 0; j < dim; j++)
           if (j != j1)
             if (assigncost[i,j] - v[j] < min)
@@ -125,7 +139,7 @@ public static class LAP {
         // find minimum and second minimum reduced cost over columns.
         umin = assigncost[i,0] - v[0];
         j1 = 0;
-        usubmin = BIG;
+        usubmin = float.PositiveInfinity;
         for (j = 1; j < dim; j++) {
           h = assigncost[i,j] - v[j];
           if (h < usubmin)
@@ -141,10 +155,14 @@ public static class LAP {
         }
 
         i0 = colsol[j1];
-        if (umin < usubmin)
-          // change the reduction of the minimum column to increase the minimum
-          // reduced cost in the row to the subminimum.
-          v[j1] = v[j1] - (usubmin - umin);
+        // change the reduction of the minimum column to increase the minimum
+        // reduced cost in the row to the subminimum.
+        // (With floats, a tiny change can be rounded away. If that was treated as progress,
+        // then two rows could keep on stealing the same column from each other forever.)
+        v2 = v[j1] - (usubmin - umin);
+        bool reduced = v2 < v[j1];
+        if (reduced)
+          v[j1] = v2;
         else                   // minimum and subminimum equal.
           if (i0 >= 0)         // minimum column j1 is assigned.
           {
@@ -158,7 +176,7 @@ public static class LAP {
         colsol[j1] = i;
 
         if (i0 >= 0)           // minimum column j1 assigned earlier.
-          if (umin < usubmin)
+          if (reduced)
             // put in current k, and go back to that k.
             // continue augmenting path i - j1 with i0.
             free[--k] = i0;
@@ -267,12 +285,12 @@ public static class LAP {
       while (i != freerow);
     }
 
-    // calculate optimal cost.
+    // calculate optimal cost (leaving out the padding).
     float lapcost = 0f;
-    for (i = 0; i < dim; i++) {
+    for (i = 0; i < rows; i++) {
       j = rowsol[i];
-      u[i] = assigncost[i,j] - v[j];
-      lapcost = lapcost + assigncost[i,j];
+      if (j < columns)
+        lapcost = lapcost + originalcost[i,j];
     }
 
     rowsol = flip ? colsol : rowsol;
