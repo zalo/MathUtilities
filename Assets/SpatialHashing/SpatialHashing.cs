@@ -207,6 +207,9 @@ public class SpatialHashing : MonoBehaviour {
       data = new SpatialHashData(numParticles, floorHeight, particleDiameter);
     }
 
+    // The enumerator looks up cells using the hash's own spacing, so keep it in sync with the slider
+    data.hash.spacing = particleDiameter;
+
     // Integrate, Collide, and Apply
     JobHandle previousHandle = new SpatialHashData.Integrate() {
       particles = data.particles, prevParticles = data.prevParticles
@@ -320,8 +323,9 @@ public struct SpatialHash : IEnumerable {
   }
 }
 
+/// <summary> Steps through every particle in the block of cells that surrounds a point </summary>
 public struct SpatialHashEnumerator : IEnumerator {
-  public Vector3 pos; public Vector3Int corner1, curCell; public int position, end;
+  public Vector3 pos; public Vector3Int corner0, corner1, curCell; public int position, end;
   public float spacing, maxDist; public int tableSize;
   [ReadOnly]
   public NativeArray<int> cellStart, cellEntries;
@@ -335,12 +339,13 @@ public struct SpatialHashEnumerator : IEnumerator {
     this.cellStart   = cellStart;
     this.cellEntries = cellEntries;
 
-    this.curCell = new Vector3Int(SpatialHash.intCoord(pos.x - maxDist, spacing),
+    this.corner0 = new Vector3Int(SpatialHash.intCoord(pos.x - maxDist, spacing),
                                   SpatialHash.intCoord(pos.y - maxDist, spacing),
                                   SpatialHash.intCoord(pos.z - maxDist, spacing));
     this.corner1 = new Vector3Int(SpatialHash.intCoord(pos.x + maxDist, spacing),
                                   SpatialHash.intCoord(pos.y + maxDist, spacing),
                                   SpatialHash.intCoord(pos.z + maxDist, spacing));
+    this.curCell = corner0;
     int h = SpatialHash.hashCoords(curCell.x, curCell.y, curCell.z, tableSize);
     position = cellStart[h] - 1; // Enumerators are positioned before the first element until the first MoveNext() call.
     end = cellStart[h + 1];
@@ -350,31 +355,28 @@ public struct SpatialHashEnumerator : IEnumerator {
   object IEnumerator.Current { get { return Current; } }
 
   public void Reset() {
-    this.curCell = new Vector3Int(SpatialHash.intCoord(pos.x - maxDist, spacing),
-                                  SpatialHash.intCoord(pos.y - maxDist, spacing),
-                                  SpatialHash.intCoord(pos.z - maxDist, spacing));
+    curCell = corner0;
     int h = SpatialHash.hashCoords(curCell.x, curCell.y, curCell.z, tableSize);
     position = cellStart[h] - 1; // Enumerators are positioned before the first element until the first MoveNext() call.
     end      = cellStart[h + 1];
   }
 
   public bool MoveNext() {
-    if(position < end) {
-      position++;
-      return true;
-    } else if (curCell != corner1 + Vector3Int.one) { // TODO: Scrutinize this line!!!!
-             if (curCell.z <= corner1.z) {
-        curCell.z++;
-      } else if (curCell.y <= corner1.y) {
-        curCell.y++;
-      } else if (curCell.x <= corner1.x) {
-        curCell.x++;
-      }
+    position++;
+
+    // When this cell runs out of particles, move on to the next cell that has some
+    // ("end" is where the next cell's particles begin, so it isn't one of ours!)
+    while (position >= end) {
+      // Count through the block of cells like an odometer: z rolls over into y, which rolls over into x
+      curCell.z++;
+      if (curCell.z > corner1.z) { curCell.z = corner0.z; curCell.y++; }
+      if (curCell.y > corner1.y) { curCell.y = corner0.y; curCell.x++; }
+      if (curCell.x > corner1.x) { return false; }
+
       int h = SpatialHash.hashCoords(curCell.x, curCell.y, curCell.z, tableSize);
       position = cellStart[h];
-      end = cellStart[h + 1];
-      return true;
+      end      = cellStart[h + 1];
     }
-    return false;
+    return true;
   }
 }
