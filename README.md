@@ -1,7 +1,7 @@
 MathUtilities
 =====================
 
-A grab bag of some of the neat math and physics tricks that I've amassed over the last few years, implemented in Unity's C#.  You're free to use the code here however you like, except for the parts that carry their own license; most notably, the [Linear Assignment](#linear-assignment) solver is for **non-commercial use only**.
+A grab bag of some of the neat math and physics tricks that I've amassed over the last few years, implemented in Unity's C#.  You're free to use the code here however you like, except for the few parts that carry their own copyright notice or license file.
 
 ## [Generalized Mesh Deformation](https://github.com/zalo/MathUtilities/tree/master/Assets/Deform)
 <img src="https://i.imgur.com/8qb8s5t.gif">
@@ -79,9 +79,9 @@ A general, n-dimensional implementation of Nelder and Mead's gradient-less numer
 
 
 ### [Linear Assignment](https://github.com/zalo/MathUtilities/tree/master/Assets/Assignment)
-A port of Roy Jonker's famous solution to the [Linear Assignment Problem](https://en.wikipedia.org/wiki/Assignment_problem).  Allows you to take two arbitrary lists of objects (with a cost to pair objects in each of them to each other), and to find the globally optimal pairing betweeing objects in these lists.  Extremely handy.
+Solves the [Linear Assignment Problem](https://en.wikipedia.org/wiki/Assignment_problem): it takes two arbitrary lists of objects (with a cost to pair each object in one list with each object in the other), and finds the globally optimal pairing between them.  Extremely handy.
 
-**This solver is licensed for non-commercial use only**, unlike the rest of this repository.  See the top of the source file for commercial licensing details.
+Most of the pairs are found with an [auction](https://en.wikipedia.org/wiki/Auction_algorithm), and the rest with shortest augmenting paths, like in Jonker and Volgenant's famous solver.  The lists can have different lengths, and pairs with an infinite cost are avoided.
 
 ### [Spatial Hashing](https://github.com/zalo/MathUtilities/blob/master/Assets/SpatialHashing/SpatialHashing.cs)
 A reimplementation of [Matthias Muller Fischer's O(1) Spatial Hashing system](https://www.youtube.com/watch?v=D2M8jTtKi44) for Particle-Particle collision lookups.  Generally results in a >20x speedup over naive O(n^2) collision checking.
