@@ -54,17 +54,11 @@ public class KalmanDemo : MonoBehaviour {
           },
 
          //Same as above, except now it's the measurement deviating from actual position (not the predicted position)
+         //This one has a row and a column for each thing that is measured (so, for each row in the Measurement Matrix)
+         //The position noise below is uniform between -0.5 and 0.5; the variance of a uniform distribution is width^2 / 12
          new double[,]
-          {{60.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0}, //XPos
-			  //{0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0}, //YPos
-			  //{0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0}, //ZPos
-			  //{0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0}, //XVel
-			  //{0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0}, //YVel
-			  //{0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0}, //ZVel
-			    {0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0005, 0.0, 0.0} //XAccel
-			  //{0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0}, //YAccel
-			  //{0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0} //ZAccel
-          },
+          {{1.0 / 12.0, 0.0}, //XPos
+			    {0.0, 0.0005}}, //XAccel
 
          //Initial Error measurement; 0.0 = slow initial convergence, 1.0 = fast initial convergence
          0.1

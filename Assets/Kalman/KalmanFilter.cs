@@ -21,7 +21,7 @@ public class KalmanFilter {
     MeasurementNoiseMatrix = MeasurementN;
 
     //Initial Error measurement; 0.0 = slow initial convergence, 1.0 = fast initial convergence
-    ErrorCovarianceMatrix = MatrixExtensions/*StarMath*/.makeIdentity(9).multiply(initialError);
+    ErrorCovarianceMatrix = MatrixExtensions/*StarMath*/.makeIdentity(InitialState.GetLength(0)).multiply(initialError);
   }
 
   public void PredictState(double deltaTime) {
@@ -39,13 +39,14 @@ public class KalmanFilter {
 
   public void UpdateState(double[,] newMeasurements) {
     //The Current Measurement
-    double[,] CurrentObservation = MeasurementMatrix.multiply(newMeasurements);//.add(MeasurementNoiseMatrix);
+    double[,] CurrentObservation = MeasurementMatrix.multiply(newMeasurements);
     //The difference (or "residual") between the predicted state and the measured state
     double[,] MeasurementResidualeMatrix = CurrentObservation.subtract(MeasurementMatrix.multiply(StateMatrix));
-    //How fucked up that residual probably is
-    double[,] ResidualCovarianceMatrix = ((MeasurementMatrix.multiply(ErrorCovarianceMatrix)).multiply(MeasurementMatrix.transpose()));//.add(MeasurementNoiseMatrix);
+    //How fucked up that residual probably is: the uncertainty in our prediction plus the noise in the sensor. S_k
+    //(Leave the sensor noise out and the gain below will trust every measurement completely, which means no filtering at all)
+    double[,] ResidualCovarianceMatrix = (MeasurementMatrix.multiply(ErrorCovarianceMatrix)).multiply(MeasurementMatrix.transpose()).add(MeasurementNoiseMatrix);
     //THE OPTIMAL KALMAN GAIN "choir of cherubs*
-    double[,] OptimalKalmanGain = (ErrorCovarianceMatrix.multiply(MeasurementMatrix.transpose())).multiply(SimpleMatrices.MatrixExtensions.inverse(ResidualCovarianceMatrix)); //Inverse is broken (oh shit broken inversion makes it work??)
+    double[,] OptimalKalmanGain = (ErrorCovarianceMatrix.multiply(MeasurementMatrix.transpose())).multiply(ResidualCovarianceMatrix.inverse());
 
     //wait... all it's doing here is adding the measurement residual multiplied by the gain to the state
     //WHAT A FUCKIN GYP, ALL THIS TROUBLE, ALL THESE MATRICES... GAH.

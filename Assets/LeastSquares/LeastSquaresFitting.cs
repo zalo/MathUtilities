@@ -5,7 +5,7 @@ public class LeastSquaresFitting : MonoBehaviour {
   public Transform parentTransform;
 
   public enum FitType { Line, LineFast, Plane, OrdinaryLine, OrdinaryParabola, OrdinaryCubic };
-  [Tooltip("Performs a plane fit when checked and a line fit when unchecked")]
+  [Tooltip("The kind of shape to fit to the points")]
   public FitType fitType = FitType.Line;
 
   public Vector3 origin, direction;
@@ -37,36 +37,20 @@ public class LeastSquaresFitting : MonoBehaviour {
 public static class Fit {
   //These techniques should be extensible to n-dimensions
 
+  //The fits below use Power Iteration: repeatedly multiplying a direction by the covariance matrix of the points
+  //swings that direction towards the axis that the points are most spread out along.
+  //https://en.wikipedia.org/wiki/Power_iteration
+  //
+  //The one weakness is that a starting direction which is exactly perpendicular to the answer never moves towards it.
+  //So the default start is (1, sqrt(2), sqrt(3)), which isn't perpendicular to any axis or grid-aligned direction.
+  static readonly Vector3 startDirection = new Vector3(1f, 1.41421356f, 1.73205081f).normalized;
+
   public static void Line(List<Vector3> points, out Vector3 origin,
                           ref Vector3 direction, int iters = 100, bool drawGizmos = false) {
-    if (points.Count == 1) {
-        origin = points[0];
-        return;
-    }
+    direction = NormalizeOrDefault(direction, startDirection);
 
-    if (points.Count == 2) {
-        origin = points[0];
-        direction = points[1] - points[0];
-
-        if (drawGizmos) {
-            Gizmos.color = Color.red;
-            Gizmos.DrawRay(origin, direction * 2f);
-            Gizmos.DrawRay(origin, -direction * 2f);
-        }
-
-        return;
-    }
-
-    // Initial direction
-    direction.Normalize();
-    if (direction == Vector3.zero) {
-        direction = points[1] - points[0];
-    }
-    
     // Calculate Average
-    origin = Vector3.zero;
-    for (int i = 0; i < points.Count; i++) origin += points[i];
-    origin /= points.Count;
+    origin = Average(points);
 
     // Step the optimal fitting line approximation:
     for (int iter = 0; iter < iters; iter++) {
@@ -75,7 +59,8 @@ public static class Fit {
         Vector3 point = worldSpacePoint - origin;
         newDirection += Vector3.Dot(direction, point) * point;
       }
-      direction = newDirection.normalized;
+      // If the points cancelled this direction out completely, try again from somewhere else
+      direction = NormalizeOrDefault(newDirection, startDirection);
     }
 
     if (drawGizmos) {
@@ -87,20 +72,15 @@ public static class Fit {
 
   public static void LineFast(List<Vector3> points, out Vector3 origin,
                           ref Vector3 direction, int iters = 10, bool drawGizmos = false) {
-    if (
-    direction == Vector3.zero ||
-    float.IsNaN(direction.x) ||
-    float.IsInfinity(direction.x)) direction = Vector3.up;
+    direction = NormalizeOrDefault(direction, startDirection);
 
-    //Mean Center the Points
-    origin = Vector3.zero;
-    for (int i = 0; i < points.Count; i++) origin += points[i];
-    origin /= points.Count;
-    for (int i = 0; i < points.Count; i++) points[i] -= origin;
+    // Calculate Average
+    origin = Average(points);
 
     // Calculate the 3x3 Cross Covariance Matrix:
     Vector3[] crossCovariance = new Vector3[3];
-    foreach(Vector3 p in points) {
+    foreach(Vector3 worldSpacePoint in points) {
+      Vector3 p = worldSpacePoint - origin;
       crossCovariance[0][0] += p[0] * p[0];
       crossCovariance[1][0] += p[1] * p[0];
       crossCovariance[2][0] += p[2] * p[0];
@@ -116,7 +96,7 @@ public static class Fit {
     for (int iter = 0; iter < iters; iter++) {
       Vector3 newDirection = Vector3.zero;
       foreach (Vector3 basis in crossCovariance) newDirection += Vector3.Dot(direction, basis) * basis;
-      direction = newDirection.normalized;
+      direction = NormalizeOrDefault(newDirection, startDirection);
     }
 
     if (drawGizmos) {
@@ -130,7 +110,7 @@ public static class Fit {
     out Vector3 normal, int iters = 200, bool drawGizmos = false) {
 
     //Find the primary principal axis
-    Vector3 primaryDirection = Vector3.right;
+    Vector3 primaryDirection = startDirection;
     Line(points, out position, ref primaryDirection, iters / 2, false);
 
     //Flatten the points along that axis
@@ -139,7 +119,7 @@ public static class Fit {
       flattenedPoints[i] = Vector3.ProjectOnPlane(points[i] - position, primaryDirection) + position;
 
     //Find the secondary principal axis
-    Vector3 secondaryDirection = Vector3.right;
+    Vector3 secondaryDirection = startDirection;
     Line(flattenedPoints, out position, ref secondaryDirection, iters / 2, false);
 
     normal = Vector3.Cross(primaryDirection, secondaryDirection).normalized;
@@ -153,6 +133,20 @@ public static class Fit {
       Gizmos.DrawWireSphere(Vector3.zero, 1f);
       Gizmos.matrix = Matrix4x4.identity;
     }
+  }
+
+  static Vector3 Average(List<Vector3> points) {
+    Vector3 average = Vector3.zero;
+    for (int i = 0; i < points.Count; i++) average += points[i];
+    return points.Count > 0 ? average / points.Count : average;
+  }
+
+  //Vector3.normalized gives up and returns zero for vectors shorter than 0.00001, which is a problem because the
+  //products in these fits are tiny for small clusters of points.  Scaling by the largest component first avoids this.
+  static Vector3 NormalizeOrDefault(Vector3 vector, Vector3 defaultDirection) {
+    float largest = Mathf.Max(Mathf.Abs(vector.x), Mathf.Max(Mathf.Abs(vector.y), Mathf.Abs(vector.z)));
+    if (!(largest > 0f) || float.IsInfinity(largest)) return defaultDirection;
+    return (vector / largest).normalized;
   }
 
   public static float TimeAlongSegment(Vector3 position, Vector3 a, Vector3 b) {
@@ -185,6 +179,7 @@ public static class Fit {
 
     if (drawGizmos) {
       Gizmos.color = Color.white;
+      points = new List<Vector3>(points); //Sort a copy, so that the caller's list stays in order
       points.Sort((x, y) => x.x.CompareTo(y.x));
       for (float x = points[0].x - 0.5f; x < points[points.Count - 1].x + 0.5f; x += 0.05f) {
         Gizmos.DrawLine(new Vector3(x,         coefficients.EvaluateCubic(x),         points[0].z),
@@ -204,84 +199,5 @@ public static class Fit {
           (coefficients[1] * x) + 
           (coefficients[2] * x * x) + 
           (coefficients[3] * x * x * x);
-  }
-
-  /// <summary>
-  /// An analytic orthogonal regression technique that unfortunately only works in 2D
-  /// https://en.wikipedia.org/wiki/Deming_regression#Orthogonal_regression
-  /// </summary>
-  public static void LineAnalyticBroken(List<Vector3> points, out Vector3 origin,
-                    ref Vector3 direction, int iters = 100, bool drawGizmos = false) {
-    if (
-    direction == Vector3.zero ||
-    float.IsNaN(direction.x) ||
-    float.IsInfinity(direction.x)) direction = Vector3.up;
-
-    //Calculate Average
-    origin = Vector3.zero;
-    for (int i = 0; i < points.Count; i++) origin += points[i];
-    origin /= points.Count;
-
-    // Attempt to solve for the fitting line analytically
-    Quaternion accum = new Quaternion(0, 0, 0, 0);
-    foreach (Vector3 worldSpacePoint in points) {
-      Vector3 point = worldSpacePoint - origin;
-      Quaternion complexPoint = new Quaternion(point.y, point.z, 0, point.x);
-      Quaternion squaredComplexPoint = (complexPoint * complexPoint);
-      accum = new Quaternion(squaredComplexPoint.x + accum.x,
-                             squaredComplexPoint.y + accum.y,
-                             0,//squaredComplexPoint.z + accum.z,
-                             squaredComplexPoint.w + accum.w);
-    }
-    accum = accum.normalized;
-    //float angle;  Vector3 axis;
-    //accum.ToAngleAxis(out angle, out axis);
-    //accum = Quaternion.AngleAxis(angle / 2, axis);
-    accum = accum.Sqrt(); // Equivalent to halving the angle
-    direction = new Vector3(accum.w, accum.x, accum.y).normalized;
-
-    if (drawGizmos) {
-      Gizmos.color = Color.green;
-      Gizmos.DrawRay(origin, direction * 2f);
-      Gizmos.DrawRay(origin, -direction * 2f);
-    }
-  }
-}
-
-// BELOW IS UNUSED EXCEPT IN BROKEN ANALYTIC LINE FUNCTION
-public static class QuaternionExponentiation {
-  /// <summary>Halves the angle of the quaternion</summary>
-  public static Quaternion Sqrt(this Quaternion q) {
-    float d = 1.0f + q.w;
-    float s = 1f/Mathf.Sqrt(d + d);
-    return new Quaternion(q.x * s, q.y * s, q.z * s, d * s);
-  }
-
-  ///<summary>
-  ///Sets this quaternion to this^n (for a rotation quaternion, 
-  ///this is equivalent to rotating this by itself n times).
-  ///This should only work for unit quaternions.
-  ///</summary>
-  public static Quaternion Pow(this Quaternion q, float n) {
-    return q.Ln().Scale(n).Exp();
-  }
-
-  public static Quaternion Exp(this Quaternion q) {
-    float r = Mathf.Sqrt(q.x * q.x + q.y * q.y + q.z * q.z);
-    float et = Mathf.Exp(q.w);
-    float s = r >= 0.00001f ? et * Mathf.Sin(r) / r : 0f;
-    return new Quaternion(q.x * s, q.y * s, q.z * s, et * Mathf.Cos(r));
-  }
-
-
-  public static Quaternion Ln(this Quaternion q) {
-    float r = Mathf.Sqrt(q.x * q.x + q.y * q.y + q.z * q.z);
-    float t = r > 0.00001f ? Mathf.Atan2(r, q.w) / r : 0f;
-    return new Quaternion(q.x * t, q.y * t, q.z * t,
-                          0.5f * Mathf.Log(q.w * q.w + q.x * q.x + q.y * q.y + q.z * q.z));
-  }
-
-  public static Quaternion Scale(this Quaternion q, float scale) {
-    return new Quaternion(q.x * scale, q.y * scale, q.z * scale, q.w * scale);
   }
 }

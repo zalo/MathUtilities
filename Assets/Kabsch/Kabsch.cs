@@ -51,6 +51,7 @@ public class KabschSolver {
     refCentroid /= refTotal;
 
     //Calculate the scale ratio
+    scaleRatio = 1f;
     if (solveScale) {
       float inScale = 0f, refScale = 0f;
       for (int i = 0; i < inPoints.Length; i++) {
@@ -86,8 +87,10 @@ public class KabschSolver {
                        Vector3.Dot(QuatBasis[2], A[2]) + 0.000000001f));
 
       float w = omega.magnitude;
-      if (w < 0.000000001f)
+      if (w < 0.000000001f) {
+        Profiler.EndSample();
         break;
+      }
       q = Quaternion.AngleAxis(w * Mathf.Rad2Deg, omega / w) * q;
       q = Quaternion.Lerp(q, q, 0f); //Normalizes the Quaternion; critical for error suppression
       Profiler.EndSample();
@@ -102,8 +105,8 @@ public class KabschSolver {
     }
     
     for (int k = 0; k < vec1.Length; k++) {//k is the column in this matrix
-      Vector3 left = (vec1[k] - vec1Centroid) * vec2[k].w;
-      Vector3 right = (new Vector3(vec2[k].x, vec2[k].y, vec2[k].z) - vec2Centroid) * Mathf.Abs(vec2[k].w);
+      Vector3 left = (vec1[k] - vec1Centroid) * vec2[k].w; //Only one side gets the weight, otherwise it would be squared
+      Vector3 right = new Vector3(vec2[k].x, vec2[k].y, vec2[k].z) - vec2Centroid;
 
       covariance[0][0] += left[0]*right[0];
       covariance[1][0] += left[1]*right[0];

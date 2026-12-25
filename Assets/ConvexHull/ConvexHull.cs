@@ -21,32 +21,41 @@ public class ConvexHull : MonoBehaviour {
             isCreated = true;
         }
 
-        /// <summary> Initialize a full Convex Hull Object.</summary>
-        public ConvexHullData(IEnumerable<Vector3> hullPoints, int maxHullVertices = 512) {
-            vertices  = new NativeList<VertexData>(maxHullVertices, Allocator.Persistent);
-            triangles = new NativeList<int3      >(maxHullVertices, Allocator.Persistent);
+        /// <summary> Initialize a full Convex Hull Object.  
+        /// The lists will grow past initialCapacity if they need to.</summary>
+        public ConvexHullData(IEnumerable<Vector3> hullPoints, int initialCapacity = 512) {
+            vertices  = new NativeList<VertexData>(initialCapacity, Allocator.Persistent);
+            triangles = new NativeList<int3      >(initialCapacity, Allocator.Persistent);
             vertices.Clear(); triangles.Clear();
             isCreated = true;
 
             List<Vector3> pointsList = new List<Vector3>(hullPoints);
 
-            // Step 1: Select four points arbitrarily to form the initial simplex (tetrahedron)
+            // Step 1: Select four spread-out points to form the initial simplex (tetrahedron)
             ConstructInitialSimplex(ref pointsList);
 
             // Steps 2-6: Expand the Convex Hull to encompass all the points
             List<VertexData> horizonVerts = new List<VertexData>(20);
             NativeArray<int> isOutsideOfHullInt = new NativeArray<int>(new int[1], Allocator.TempJob);
-            for (int p = 4; p < Math.Min(pointsList.Count, maxHullVertices); p++) { GrowHull(pointsList[p], isOutsideOfHullInt, horizonVerts); }
+            for (int p = 4; p < pointsList.Count; p++) { GrowHull(pointsList[p], isOutsideOfHullInt, horizonVerts); }
             isOutsideOfHullInt.Dispose();
         }
 
-        ///<summary>Create a simplex from a list of points.</summary>
-        public void ConstructInitialSimplex(ref List<Vector3> points) {
+        ///<summary>Create a simplex from a list of points (and move the points that it used to the front of the list).</summary>
+        public void ConstructInitialSimplex(ref List<Vector3> inPoints) {
+            List<Vector3> points = inPoints;
             Profiler.BeginSample("Construct Initial Simplex");
             // Pick some points far from the centroid to use as initial simplex
             Vector3 avg = Vector3.zero; foreach (Vector3 p in points) { avg += p; }
             avg /= points.Count;
             points.Sort((a, b) => (b - avg).sqrMagnitude.CompareTo((a - avg).sqrMagnitude));
+
+            // The first point is the farthest from the centroid, but the other three must also be spread out from each other.
+            // If the simplex was flat then it wouldn't have an inside, and the hull couldn't grow from it properly.
+            MoveFarthestTo(1, points, p => (p - points[0]).sqrMagnitude);                                     // Farthest from the first point...
+            MoveFarthestTo(2, points, p => Vector3.Cross(points[1] - points[0], p - points[0]).sqrMagnitude); // ...from the line through the first two...
+            Vector3 normal = Vector3.Cross(points[1] - points[0], points[2] - points[0]);
+            MoveFarthestTo(3, points, p => Mathf.Abs(Vector3.Dot(normal, p - points[0])));                    // ...and from the plane through the first three.
 
             vertices.Add(new VertexData() { position = points[0] });
             vertices.Add(new VertexData() { position = points[1] });
@@ -67,6 +76,15 @@ public class ConvexHull : MonoBehaviour {
                 triangles.Add(new int3(1, 3, 2));
             }
             Profiler.EndSample();
+        }
+
+        /// <summary> Swap the point with the largest distance into this index (ignoring the points before it).</summary>
+        static void MoveFarthestTo(int index, List<Vector3> points, Func<Vector3, float> distance) {
+            int farthest = index;
+            for (int i = index + 1; i < points.Count; i++) {
+                if (distance(points[i]) > distance(points[farthest])) { farthest = i; }
+            }
+            Vector3 temp = points[index]; points[index] = points[farthest]; points[farthest] = temp;
         }
 
         public bool GrowHull(float3 newPoint) {
@@ -118,10 +136,10 @@ public class ConvexHull : MonoBehaviour {
                 for (int i = 0; i < vertices.Length; i++) { if (vertices[i].isHorizon()) { horizonVerts.Add(vertices[i]); } }
                 float3 avg = float3.zero; foreach (VertexData p in horizonVerts) { avg += p.position; }
                 avg /= horizonVerts.Count; float3 incomingAxis = newPoint - avg;
+                float3 planarUp = ((Vector3)incomingAxis).Perpendicular(); // The angles can be measured from any direction in the plane
                 horizonVerts.Sort(delegate (VertexData t1, VertexData t2) {
                     float3 planart1 = Vector3.ProjectOnPlane(t1.position - avg, incomingAxis);
                     float3 planart2 = Vector3.ProjectOnPlane(t2.position - avg, incomingAxis);
-                    float3 planarUp = Vector3.ProjectOnPlane(Vector3.up, incomingAxis).normalized;
                     return
                         Vector3.SignedAngle(planart2, planarUp, incomingAxis).CompareTo(
                         Vector3.SignedAngle(planart1, planarUp, incomingAxis));

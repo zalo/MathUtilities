@@ -33,8 +33,10 @@ public class QuaternionAverager {
   public void Add(Quaternion quat) {
     inBases.Add(quat * Vector3.right);
     inBases.Add(quat * Vector3.up);
+    inBases.Add(quat * Vector3.forward); //All three axes are needed, or else the average will be biased towards the first two
     refBases.Add(Vector3.right);
     refBases.Add(Vector3.up);
+    refBases.Add(Vector3.forward);
   }
 
   public Quaternion CalculateAverage() {

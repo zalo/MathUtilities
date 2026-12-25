@@ -1,6 +1,6 @@
 ﻿using UnityEngine;
 
-public class ThinPlateSpline : MonoBehaviour {
+public class BiquadraticInterpolation : MonoBehaviour {
   public Transform[] controlPoints;
 
   // Based on the insightful article at
@@ -13,7 +13,7 @@ public class ThinPlateSpline : MonoBehaviour {
     return a * x * x + b * x + y1;
   }
 
-  // Interpolate a point on the thin-plate-spline
+  // Interpolate a point on the surface
   public static Vector3 q_transform(Vector3[] points, float x, float y) {
     Vector3 x1 = Qerp(points[0], points[1], points[2], x);
     Vector3 x2 = Qerp(points[3], points[4], points[5], x);

@@ -26,8 +26,10 @@ public class CubicBezier : MonoBehaviour {
 
   Vector3 cubicBezier(Vector3 aStart, Vector3 aVel, Vector3 bEnd, Vector3 bVel, float duration, float time, bool drawGizmos = false) {
     float alpha = time / duration; //Normalize the time
-    Vector3 aEnd = aStart + (aVel * duration); //Where it would be if it were only using A
-    Vector3 bStart = bEnd - (bVel * duration); //Where it would start if it were just B
+    //A cubic bezier curve sets off three times as fast as you'd expect from the distance between its first two points
+    //(its derivative at alpha = 0 is 3 * (aEnd - aStart)), so only go a third of the way to get the speed that we asked for
+    Vector3 aEnd = aStart + (aVel * duration / 3f); //Where it would be a third of the way through if it were only using A
+    Vector3 bStart = bEnd - (bVel * duration / 3f); //Where it would be two thirds of the way through if it were just B
 
     Vector3 curA = Vector3.Lerp(aStart, aEnd, alpha); //Pure A's Progress
     Vector3 curB = Vector3.Lerp(bStart, bEnd, alpha); //Pure B's Progress

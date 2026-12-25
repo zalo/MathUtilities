@@ -1,7 +1,7 @@
 MathUtilities
 =====================
 
-A grab bag of some of the neat math and physics tricks that I've amassed over the last few years, implemented in Unity's C#.  You're free to use the code here however you like.
+A grab bag of some of the neat math and physics tricks that I've amassed over the last few years, implemented in Unity's C#.  You're free to use the code here however you like, except for the few parts that carry their own copyright notice or license file.
 
 ## [Generalized Mesh Deformation](https://github.com/zalo/MathUtilities/tree/master/Assets/Deform)
 <img src="https://i.imgur.com/8qb8s5t.gif">
@@ -24,15 +24,15 @@ This particular implementation also stores the normalized vector toward the near
 
 Also known as Procrustes Analysis, this algorithm can take in an arbitrary set of point-pairs and find the globally optimal rigid translation and rotation to minimize the distance between those point pairs.  Incredibly useful, and very cheap.   Uses Matthias Muller's polar decomposition solver in place of SVD, as outlined here: https://animation.rwth-aachen.de/media/papers/2016-MIG-StableRotation.pdf
 
-Update: Added an example for averaging arbitrary numbers of quaternions; possibly more accurate than a normalized lerp (averaging the quaternion components in linear space and then normalizing).
+Update: Added an example for averaging arbitrary numbers of quaternions.  Unlike a normalized lerp (averaging the quaternion components in linear space and then normalizing), it isn't affected by quaternions with opposite signs that represent the same rotation.
 
 
-## [Least Squares Line/Plane Fitting](https://github.com/zalo/MathUtilities/blob/master/Assets/LeastSquares/LeastSquaresFitting.cs#L24) [[Pic]](https://i.imgur.com/xTGKnx5)
+## [Least Squares Line/Plane Fitting](https://github.com/zalo/MathUtilities/blob/master/Assets/LeastSquares/LeastSquaresFitting.cs#L37) [[Pic]](https://i.imgur.com/xTGKnx5)
 <img src="https://i.imgur.com/NBtYiIq.gif">
 
-A generic helper utility for fitting lines and planes to point-sets in 3D.  Uses a novel* matrix-less formulation to solve for the orthogonal lines and planes of best fit; algorithm is without singularities and is extensible to arbitrary dimensionality.
+A generic helper utility for fitting lines and planes to point-sets in 3D.  Uses a matrix-less formulation* to solve for the orthogonal lines and planes of best fit; it works in any orientation and is extensible to arbitrary dimensionality.
 
-*(as far as I know; I have not seen anyone attempt orthogonal regression without using an SVD (which may be unnecessarily expensive for just the line/plane of best fit))
+*(this is equivalent to using [Power Iteration](https://en.wikipedia.org/wiki/Power_iteration) to find the largest eigenvector of the points' covariance matrix, but without building the matrix.  It avoids the usual SVD, which may be unnecessarily expensive for just the line/plane of best fit)
 
 ## [Stereographic/Fisheye Camera](https://github.com/zalo/MathUtilities/tree/master/Assets/StereographicCamera) [[Wiki]](https://en.wikipedia.org/wiki/Stereographic_projection)
 <img src="http://i.imgur.com/MO6RLZq.gif">
@@ -79,9 +79,9 @@ A general, n-dimensional implementation of Nelder and Mead's gradient-less numer
 
 
 ### [Linear Assignment](https://github.com/zalo/MathUtilities/tree/master/Assets/Assignment)
-A port of Roy Jonker's famous solution to the [Linear Assignment Problem](https://en.wikipedia.org/wiki/Assignment_problem).  Allows you to take two arbitrary lists of objects (with a cost to pair objects in each of them to each other), and to find the globally optimal pairing betweeing objects in these lists.  Extremely handy.
+Solves the [Linear Assignment Problem](https://en.wikipedia.org/wiki/Assignment_problem): it takes two arbitrary lists of objects (with a cost to pair each object in one list with each object in the other), and finds the globally optimal pairing between them.  Extremely handy.
 
-See the source file for Commercial Licensing Details.
+Most of the pairs are found with an [auction](https://en.wikipedia.org/wiki/Auction_algorithm), and the rest with shortest augmenting paths, like in Jonker and Volgenant's famous solver.  The lists can have different lengths, and pairs with an infinite cost are avoided.
 
 ### [Spatial Hashing](https://github.com/zalo/MathUtilities/blob/master/Assets/SpatialHashing/SpatialHashing.cs)
 A reimplementation of [Matthias Muller Fischer's O(1) Spatial Hashing system](https://www.youtube.com/watch?v=D2M8jTtKi44) for Particle-Particle collision lookups.  Generally results in a >20x speedup over naive O(n^2) collision checking.
@@ -123,10 +123,10 @@ A special heuristic formula to compute the time-optimal movement trajectory for 
 Formula taken from this excellent course: http://underactuated.csail.mit.edu/underactuated.html?chapter=9
 
 
-### [B�zier Trajectory Deformation](https://github.com/zalo/MathUtilities/tree/master/Assets/Bezier)
+### [Bézier Trajectory Deformation](https://github.com/zalo/MathUtilities/tree/master/Assets/Bezier)
 <img src="https://i.imgur.com/Tm3a9by.gif">
 
-This is a technique for augmenting the end-point of trajectories composed of discrete segments, using a rigid-as-possible/"Blossoming" (B�zier-like) interpolation scheme.  Includes an implementation for both 3D and 6D trajectories.
+This is a technique for augmenting the end-point of trajectories composed of discrete segments, using a rigid-as-possible/"Blossoming" (Bézier-like) interpolation scheme.  Includes an implementation for both 3D and 6D trajectories.
 
 Inspired by this paper: https://april.eecs.umich.edu/media/pdfs/olson2006icra.pdf
 
@@ -167,9 +167,9 @@ A generic matrix class and a set of basic matrix operations (multiplication, add
 An example implementing a haptic probe, where the force on the effector of the haptic controller is equal to the linear and angular displacement of the green cube to the gray one.
 
 
-### [Bundle Adjustment](https://github.com/zalo/MathUtilities/tree/master/Assets/BundleAdustment) [[Gif]](https://i.imgur.com/rRBd6g9.gif)
+### [Bundle Adjustment](https://github.com/zalo/MathUtilities/tree/master/Assets/BundleAdjustment) [[Gif]](https://i.imgur.com/rRBd6g9.gif)
 
-My attempts at implementing [Bundle Adjustment](https://en.wikipedia.org/wiki/Bundle_adjustment) (an algorithm which attempts to solve for the relative motion between two camera images, given the motion of a set of feature-points between the images). The stereo-case now converges to a unique 6-DoF pose (in most situations).  This implementation is highly parallelizable.
+My attempts at implementing [Bundle Adjustment](https://en.wikipedia.org/wiki/Bundle_adjustment) (an algorithm which attempts to solve for the relative motion between two camera images, given the motion of a set of feature-points between the images). The stereo-case now converges to a unique 6-DoF pose (in most situations).  With only two cameras, the distance between them must be known in advance.  This implementation is highly parallelizable.
 
 
 ### [Torque Extension for HingeJoints](https://github.com/zalo/MathUtilities/tree/master/Assets/Torque)
@@ -188,6 +188,62 @@ Attempts to simulate soft-spongy contact by damping the accelerations that are b
 <img src="http://i.imgur.com/wIeKqxp.gif">
 
 Uses a neat trick where, if the anchor of a spring joint is moved, both connected rigidbodies are physically affected. This allows one to easily simulate "muscles".
+
+
+### [Automatic Differentiation](https://github.com/zalo/MathUtilities/tree/master/Assets/Automatic%20Differentiation) [[Wiki]](https://en.wikipedia.org/wiki/Automatic_differentiation#Automatic_differentiation_using_dual_numbers)
+Calculates the exact derivatives of functions by evaluating them with dual numbers (numbers which carry their derivative around with them).  Includes examples that use these derivatives for curve fitting, transform fitting, and inverse kinematics.  Has its own (MIT) license.
+
+
+### [Binary Space Partition](https://github.com/zalo/MathUtilities/tree/master/Assets/BSP) and [Bounding Sphere](https://github.com/zalo/MathUtilities/tree/master/Assets/BSH)
+A binary tree of splitting planes for quickly finding the closest point on a mesh, and Ritter's algorithm for finding an approximate bounding sphere around a set of points.
+
+
+### [Convex Hull](https://github.com/zalo/MathUtilities/tree/master/Assets/ConvexHull)
+Builds a convex hull around a set of points by adding them one at a time.  There is a version using Unity's Job System, and a [simplified version](https://github.com/zalo/MathUtilities/blob/master/Assets/ConvexHull/SimplifiedConvexHullImplementation.cs) that's easier to learn from.
+
+
+### [Convex Intersection](https://github.com/zalo/MathUtilities/tree/master/Assets/Intersection) [[Wiki]](https://en.wikipedia.org/wiki/Dykstra%27s_projection_algorithm)
+Finds a point that is inside of two convex colliders by repeatedly projecting onto each of them.  Compares three variations of this idea.
+
+
+### [Biquadratic Interpolation](https://github.com/zalo/MathUtilities/tree/master/Assets/BiquadraticInterpolation)
+Smoothly warps a grid using a 3x3 set of control points.  Based on [this article](https://wordsandbuttons.online/biwhatever_transformations.html).
+
+
+### [Spherical Triangles](https://github.com/zalo/MathUtilities/tree/master/Assets/SphericalTriangles) [[Wiki]](https://en.wikipedia.org/wiki/Spherical_trigonometry#Area_and_spherical_excess)
+Calculates the solid angle of a triangle (how much of your view it takes up) from the interior angles of its projection onto a sphere.
+
+
+### [Ellipsoidal Mirrors](https://github.com/zalo/MathUtilities/tree/master/Assets/Ellipsoid)
+Constructs ellipsoids from their two focal points, and raytraces the reflections in a system of ellipsoidal and planar mirrors.
+
+
+### [Distortion Inversion](https://github.com/zalo/MathUtilities/tree/master/Assets/DistortionInversion)
+Bakes the inverse of an arbitrary UV distortion function to a texture by rendering a distorted mesh.
+
+
+### [Autostereoscopic Display](https://github.com/zalo/MathUtilities/tree/master/Assets/Autostereo)
+Simulates a glasses-free 3D display, which uses a parallax barrier to show a different image to each eye.
+
+
+### [Additive Motion Blur](https://github.com/zalo/MathUtilities/tree/master/Assets/MotionBlur)
+Blurs a moving object by drawing many instances of it along its path.
+
+
+### [Lightning](https://github.com/zalo/MathUtilities/tree/master/Assets/Lightning)
+Draws lightning bolts between two points by bending random walks towards their destination.
+
+
+### [Navigation Mesh Unrolling](https://github.com/zalo/MathUtilities/tree/master/Assets/Pathfinding)
+Rearranges the vertices of a navigation mesh until the straight-line distances between them match their walking distances.
+
+
+### [Piercing](https://github.com/zalo/MathUtilities/tree/master/Assets/Pierce)
+Lets sharp objects stab into other rigidbodies (and be pulled back out) using configurable joints.
+
+
+### [Reorderable List](https://github.com/zalo/MathUtilities/tree/master/Assets/Reorderable)
+A list of objects in the scene that can be reordered by dragging them.
 
 
 ### [Rolling Cubes](https://github.com/zalo/MathUtilities/tree/master/Assets/Rolling)

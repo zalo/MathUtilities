@@ -16,8 +16,8 @@ public class Pierce : MonoBehaviour {
             Vector3 worldJointAnchor = transform.TransformPoint(joints[i].anchor);
             Vector3 worldConnectedAnchor = joints[i].connectedBody.transform.TransformPoint(joints[i].connectedAnchor);
             if (Vector3.Dot(transform.up, worldConnectedAnchor - worldJointAnchor) < -0.01f) {
-                //Physics.IgnoreCollision(GetComponent<BoxCollider>(), jointToCollider[joints[i]], false);
-                SetIgnoreCollision(jointToCollider[joints[i]], true);
+                //We've been pulled out, so start colliding with this object again
+                SetIgnoreCollision(jointToCollider[joints[i]], false);
                 jointToCollider.Remove(joints[i]);
                 Destroy(joints[i]);
                 joints.RemoveAt(i);
@@ -49,17 +49,16 @@ public class Pierce : MonoBehaviour {
             linearJoint.yDrive = new JointDrive { positionDamper = 10000f, positionSpring = 0f, maximumForce = 10000000f };
 
             jointToCollider.Add(linearJoint, collision.collider);
-            //Physics.IgnoreCollision(GetComponent<BoxCollider>(), collision.collider, true);
             SetIgnoreCollision(collision.collider, true);
 
             joints.Add(linearJoint);
         }
     }
 
-    void SetIgnoreCollision(Collider collider, bool enabled) {
+    void SetIgnoreCollision(Collider collider, bool ignore) {
         foreach(Collider otherCollider in GetComponentsInChildren<Collider>()) {
             if (!otherCollider.name.Contains("Guard")) {
-                Physics.IgnoreCollision(otherCollider, collider, enabled);
+                Physics.IgnoreCollision(otherCollider, collider, ignore);
             }
         }
     }

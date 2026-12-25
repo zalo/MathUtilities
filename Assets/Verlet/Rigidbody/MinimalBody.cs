@@ -4,6 +4,12 @@
 public class MinimalBody : MonoBehaviour {
   public bool useGravity = true;
   Vector3 prevPosition; Quaternion prevRotation; float prevDeltaTime = 1f;
+  void Start() {
+    //Verlet velocity is the difference between the current and previous poses; so start at rest by making them equal
+    prevPosition = transform.position;
+    prevRotation = transform.rotation;
+  }
+
   void Update() {
     //Grab State from Previous Frame
     Vector3 tempPos = transform.position;

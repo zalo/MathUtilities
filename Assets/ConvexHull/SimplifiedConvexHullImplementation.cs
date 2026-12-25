@@ -11,14 +11,15 @@ public class SimpleConvexHull {
     ///<summary>Create a convex hull from a list of points.  
     ///This will fail with fewer than 4 points or fully coplanar points.</summary>
     public SimpleConvexHull(List<Vector3> points) {
-        // Step 1: Select four points arbitrarily to form the initial simplex (tetrahedron)
+        // Step 1: Select four spread-out points to form the initial simplex (tetrahedron)
+        points = new List<Vector3>(points); // This gets reordered, so leave the original list alone
         ConstructInitialSimplex(points);
 
         // Steps 2-6: Expand the Convex Hull to encompass all the points
         for (int p = 4; p < points.Count; p++) { GrowHull(points[p]); }
     }
 
-    ///<summary>Create a simplex from a list of points.</summary>
+    ///<summary>Create a simplex from a list of points (and move the points that it used to the front of the list).</summary>
     public void ConstructInitialSimplex(List<Vector3> points) {
         if (vertices  == null) { vertices  = new List<VertexData>(); }
         if (triangles == null) { triangles = new List<Vector3Int>(); }
@@ -27,6 +28,13 @@ public class SimpleConvexHull {
         // Pick some points far from the centroid to use as initial simplex
         Vector3 avg = Vector3.zero; foreach (Vector3 p in points) { avg += p; } avg /= points.Count;
         points.Sort((a, b) => (b - avg).sqrMagnitude.CompareTo((a - avg).sqrMagnitude));
+
+        // The first point is the farthest from the centroid, but the other three must also be spread out from each other.
+        // If the simplex was flat then it wouldn't have an inside, and the hull couldn't grow from it properly.
+        MoveFarthestTo(1, points, p => (p - points[0]).sqrMagnitude);                                     // Farthest from the first point...
+        MoveFarthestTo(2, points, p => Vector3.Cross(points[1] - points[0], p - points[0]).sqrMagnitude); // ...from the line through the first two...
+        Vector3 normal = Vector3.Cross(points[1] - points[0], points[2] - points[0]);
+        MoveFarthestTo(3, points, p => Mathf.Abs(Vector3.Dot(normal, p - points[0])));                    // ...and from the plane through the first three.
 
         vertices.Add(new VertexData() { position = points[0] });
         vertices.Add(new VertexData() { position = points[1] });
@@ -45,6 +53,15 @@ public class SimpleConvexHull {
             triangles.Add(new Vector3Int(0, 2, 3));
             triangles.Add(new Vector3Int(1, 3, 2));
         }
+    }
+
+    /// <summary> Swap the point with the largest distance into this index (ignoring the points before it).</summary>
+    static void MoveFarthestTo(int index, List<Vector3> points, System.Func<Vector3, float> distance) {
+        int farthest = index;
+        for (int i = index + 1; i < points.Count; i++) {
+            if (distance(points[i]) > distance(points[farthest])) { farthest = i; }
+        }
+        Vector3 temp = points[index]; points[index] = points[farthest]; points[farthest] = temp;
     }
 
     /// <summary> Expand the convex hull if the new point is outside of it.</summary>
@@ -85,10 +102,10 @@ public class SimpleConvexHull {
             }
             Vector3 avg = Vector3.zero; foreach (VertexData p in horizonVerts) { avg += p.position; }
             avg /= horizonVerts.Count; Vector3 incomingAxis = newPoint - avg;
+            Vector3 planarUp = incomingAxis.Perpendicular(); // The angles can be measured from any direction in the plane
             horizonVerts.Sort(delegate (VertexData t1, VertexData t2) {
                 Vector3 planart1 = Vector3.ProjectOnPlane(t1.position - avg, incomingAxis);
                 Vector3 planart2 = Vector3.ProjectOnPlane(t2.position - avg, incomingAxis);
-                Vector3 planarUp = Vector3.ProjectOnPlane(Vector3.up       , incomingAxis).normalized;
                 return
                     Vector3.SignedAngle(planart2, planarUp, incomingAxis).CompareTo(
                     Vector3.SignedAngle(planart1, planarUp, incomingAxis));

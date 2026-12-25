@@ -13,7 +13,7 @@ public class Pivot : MonoBehaviour {
       //Move the animated visualization
       alpha = (1f - Mathf.Cos(Time.time * Mathf.PI % Mathf.PI)) * 0.5f;
       animatedTransform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
-      animatedTransform.RotateAroundPivot(pivotPoint, Quaternion.Slerp(Quaternion.identity, transform.rotation, alpha), alpha);
+      animatedTransform.RotateAroundPivot(pivotPoint, transform.rotation, alpha);
     }
   }
 
@@ -41,7 +41,8 @@ public class Pivot : MonoBehaviour {
     Vector3 axis; float angle; deltaRotation.ToAngleAxis(out angle, out axis); angle *= Mathf.Deg2Rad;
     return (Mathf.Tan((Mathf.PI - angle) * 0.5f) * Vector3.Cross(axis, deltaPosition) + deltaPosition) * 0.5f;
   }
+  //The 2D version; deltaAngle is in radians, and is positive when counter-clockwise
   public static Vector2 calculatePivotPoint2DCheap(Vector2 deltaPosition, float deltaAngle) {
-    return (Vector2)(Mathf.Tan((Mathf.PI - deltaAngle) * 0.5f) * Vector3.Cross(deltaPosition, Vector3.forward) + (Vector3)deltaPosition) * 0.5f;
+    return (Vector2)(Mathf.Tan((Mathf.PI - deltaAngle) * 0.5f) * Vector3.Cross(Vector3.forward, deltaPosition) + (Vector3)deltaPosition) * 0.5f;
   }
 }

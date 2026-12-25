@@ -1,9 +1,12 @@
 ﻿using UnityEngine;
+using UnityEngine.Serialization;
 
 public class HandJoint : ConstrainedJoint {
   public Transform target;
   public bool isBase = false;
-  public float minDotProduct;
+  [FormerlySerializedAs("minDotProduct")]
+  [Tooltip("How far this joint can bend away from its Normal (in degrees)")]
+  public float maxAngle;
   public Vector3 Normal = Vector3.up;
   public Vector3 anchor;
   Vector3 localAnchor;
@@ -26,7 +29,7 @@ public class HandJoint : ConstrainedJoint {
     distalConnection = distalConnection.ConstrainDistance(localAnchor, 1f);
 
     //Constrain Angle
-    distalConnection = distalConnection.ConstrainToCone(localAnchor, startingOrientation * Normal, minDotProduct);
+    distalConnection = distalConnection.ConstrainToCone(localAnchor, startingOrientation * Normal, maxAngle);
 
     //Set this Link's orientation
     transform.localPosition = Vector3.Lerp(localAnchor, distalConnection, 0.5f);

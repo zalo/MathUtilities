@@ -34,6 +34,8 @@ namespace SimpleMatrices {
         }
         return toReturn;
       } else {
+        Debug.LogWarning("Matrices cannot be multiplied!\nThis Matrix has " + thisMatrix.GetLength(1) +
+          " columns while the other has " + inMatrix.GetLength(0) + " rows!");
         return thisMatrix;
       }
     }
@@ -74,7 +76,7 @@ namespace SimpleMatrices {
       double[,] toReturn = new double[thisMatrix.GetLength(0), thisMatrix.GetLength(1)];
       for (int i = 0; i < thisMatrix.GetLength(0); i++) { //i is the row in this matrix
         for (int j = 0; j < thisMatrix.GetLength(1); j++) { //j is the column in the this matrix
-          toReturn[i, j] = Math.Sqrt(toReturn[i, j]);
+          toReturn[i, j] = Math.Sqrt(thisMatrix[i, j]);
         }
       }
       return toReturn;
@@ -129,14 +131,14 @@ namespace SimpleMatrices {
 
     //Gloms another Matrix onto the right side of this one
     public static double[,] concatenate(this double[,] thisMatrix, double[,] inMatrix) {
-      if (thisMatrix.GetLength(0) == inMatrix.GetLength(1)) {
+      if (thisMatrix.GetLength(0) == inMatrix.GetLength(0)) {
         double[,] toReturn = new double[thisMatrix.GetLength(0), thisMatrix.GetLength(1) + inMatrix.GetLength(1)];
         for (int i = 0; i < thisMatrix.GetLength(0); i++) { //i is the row in this matrix
           for (int j = 0; j < thisMatrix.GetLength(1); j++) { //j is the column in this matrix
             toReturn[i, j] = thisMatrix[i, j];
           }
-          for (int j = inMatrix.GetLength(1); j < inMatrix.GetLength(1) + thisMatrix.GetLength(1); j++) {
-            toReturn[i, j] = inMatrix[i, j - thisMatrix.GetLength(1)];
+          for (int j = 0; j < inMatrix.GetLength(1); j++) { //j is the column in the other matrix
+            toReturn[i, j + thisMatrix.GetLength(1)] = inMatrix[i, j];
           }
         }
         return toReturn;
@@ -169,71 +171,62 @@ namespace SimpleMatrices {
       return toReturn;
     }
 
-    //Code ported from Vik's Blog on Matrix Inversion ----
-    //http://www.vikparuchuri.com/blog/inverting-your-very-own-matrix/
-
-    //Checks Matrix to see if only zeros exist at or below row in column
-    public static bool checkforAllZeros(this double[,] thisMatrix, int row, int column, out double sum, out int firstnonzeroindex) {
-      sum = 0;
-      firstnonzeroindex = -1;
-      for (int i = row; i < thisMatrix.GetLength(0); i++) {
-        sum += thisMatrix[i, column];
-        if (firstnonzeroindex == -1 && sum != 0) {
-          firstnonzeroindex = i;
-        }
+    //Finds the row (at or below startRow) which has the largest magnitude in this column
+    public static int findPivotRow(this double[,] thisMatrix, int startRow, int column) {
+      int pivotRow = startRow;
+      for (int i = startRow + 1; i < thisMatrix.GetLength(0); i++) {
+        if (Math.Abs(thisMatrix[i, column]) > Math.Abs(thisMatrix[pivotRow, column])) { pivotRow = i; }
       }
-      return sum == 0 ? true : false;
+      return pivotRow;
     }
 
-    //Inverts this Matrix using Gauss-Jordan Elimination
-    //THIS FUNCTION IS BROKEN
+    //Inverts this Matrix using Gauss-Jordan Elimination (with partial pivoting)
+    //https://en.wikipedia.org/wiki/Gaussian_elimination#Finding_the_inverse_of_a_matrix
+    //
+    //Glue an Identity Matrix onto the right side of this one, then use row operations to turn the left half
+    //into the Identity.  Since the same operations are applied to the right half, it becomes the inverse!
     public static double[,] inverse(this double[,] thisMatrix) {
-      //Add an Identity Matrix on to the side of this Matrix
-      double[,] Inversion = thisMatrix.concatenate(makeIdentity(thisMatrix.GetLength(0), thisMatrix.GetLength(1)));
+      int size = thisMatrix.GetLength(0);
+      if (size != thisMatrix.GetLength(1)) {
+        Debug.LogError("Only square matrices can be inverted!");
+        return thisMatrix;
+      }
 
-      //Begin Converting left Matrix to Row-Echelon form
-      int i = 0;
-      for (int j = 0; j < thisMatrix.GetLength(1); j++) {
-        //Debug.Log ("On col: "+j+" and row: "+i);
+      //Pivots which are this small (compared to the rest of the Matrix) are just rounding error
+      double largestValue = 0.0;
+      foreach (double value in thisMatrix) { largestValue = Math.Max(largestValue, Math.Abs(value)); }
+      double smallestPivot = largestValue * 1e-15;
 
-        double sum;
-        int firstnonzeroindex;
-        if (Inversion.checkforAllZeros(i, j, out sum, out firstnonzeroindex)) {
-          if (j == thisMatrix.GetLength(1)) {
-            Debug.Log("wtf is this");
-            return Inversion;
-          }
+      double[,] Inversion = thisMatrix.concatenate(makeIdentity(size));
+      for (int i = 0; i < size; i++) { //i is both the column being cleared and the row that is clearing it
+        //Dividing by a small number amplifies rounding error, so use the row with the largest value in this column
+        int pivotRow = Inversion.findPivotRow(i, i);
+        double pivot = Inversion[pivotRow, i];
+        if (!(Math.Abs(pivot) > smallestPivot)) {
           Debug.LogError("Matrix isn't invertible.");
-        } else {
-          if (firstnonzeroindex != i) {
-            Inversion = Inversion.swapRow(i, firstnonzeroindex);
-          }
+          return thisMatrix;
+        }
+        if (pivotRow != i) { Inversion = Inversion.swapRow(i, pivotRow); }
 
-          for (int k = 0; k < Inversion.GetLength(1); k++) {
-            double Normalizer = Inversion[i, j];
-            Inversion[i, k] /= Normalizer;
-          }
+        //Scale this row so that its diagonal becomes 1
+        //(The pivot is read before this loop, because the loop overwrites it)
+        for (int k = 0; k < Inversion.GetLength(1); k++) {
+          Inversion[i, k] /= pivot;
+        }
 
-          for (int q = 0; q < Inversion.GetLength(0); q++) {
-            if (q != i) {
-              double scale = Inversion[q, j];
-              for (int k = 0; k < Inversion.GetLength(1); k++) {
-                Inversion[q, k] -= scale * Inversion[i, k];
-              }
+        //Subtract this row from all of the others so that the rest of the column becomes 0
+        for (int q = 0; q < size; q++) {
+          if (q != i) {
+            double scale = Inversion[q, i];
+            for (int k = 0; k < Inversion.GetLength(1); k++) {
+              Inversion[q, k] -= scale * Inversion[i, k];
             }
           }
-
-          if (i == thisMatrix.GetLength(0) || j == thisMatrix.GetLength(1)) {
-            break;
-          }
-          i += 1;
         }
       }
 
       //Trim off the husk Identity left over from the Inversion
-      Inversion = Inversion.deconcatenate(thisMatrix.GetLength(1));
-
-      return Inversion;
+      return Inversion.deconcatenate(size);
     }
     //------------------------------------------------------
 

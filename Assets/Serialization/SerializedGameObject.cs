@@ -76,8 +76,10 @@ public static class JsonSerializer {
     TransformStruct thisTransform = new TransformStruct();
     thisTransform.name = inObject.name;
     thisTransform.instanceID = inObject.GetInstanceID();
-    thisTransform.localPosition = inObject.position;
-    thisTransform.localRotation = inObject.rotation;
+    //The first transform will be recreated without a parent, so its local pose is its pose in the world
+    bool isRoot = transforms.Count == 0;
+    thisTransform.localPosition = isRoot ? inObject.position : inObject.localPosition;
+    thisTransform.localRotation = isRoot ? inObject.rotation : inObject.localRotation;
     thisTransform.localScale = inObject.localScale;
 
     //Count up the valid components
@@ -259,12 +261,6 @@ public static class JsonSerializer {
               UnityEngine.Object referencedComponent;
               if (referenceDictionary.TryGetValue(JsonUtility.FromJson<PrimitiveWrapper<int>>(component.enginePropertyValues[i]).value__, out referencedComponent)) {
                 info.SetValue(toFill, referencedComponent, null);
-                if (toFill is MeshFilter){// && info.Name == "sharedMesh") {
-                  Debug.Log("SHARED MESH COMPONENT: " + info.Name);/// referencedComponent.GetInstanceID());
-                  //MeshFilter filter = toFill as MeshFilter;
-                  //filter.mesh = referencedComponent as Mesh;
-                }
-                Debug.Log("MESH FILTER?: " + (toFill as Component).name);
               }
             } catch {
               Debug.LogWarning(toFill.name + "'s " + info.Name + "'s reference failed to serialize with: \n" + e, toFill);

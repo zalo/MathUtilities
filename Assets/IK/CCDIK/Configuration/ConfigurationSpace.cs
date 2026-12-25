@@ -146,7 +146,7 @@ public class ConfigurationSpace : MonoBehaviour {
 
   //Simple helper function that returns the distance between an (unscaled) capsule collider and a plane
   float distanceCapsuleToPlane(CapsuleCollider collider, Vector3 planePoint, Vector3 normal) {
-    Vector3 offset = ((collider.direction == 0 ? Vector3.right : Vector3.up) * Mathf.Clamp01((collider.height * 0.5f) - collider.radius));
+    Vector3 offset = Constraints.CapsuleEndOffset(collider);
     Vector3 capsuleBeginning = collider.transform.TransformPoint(collider.center - offset);
     Vector3 capsuleEnd = collider.transform.TransformPoint(collider.center + offset);
 

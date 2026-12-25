@@ -1,11 +1,11 @@
 #! /usr/local/bin/python3
-# Must have `numpy`, `tensorflow`, `keras`, and `zeromq` pip installed
+# Must have `numpy`, `tensorflow`, `keras`, and `pyzmq` pip installed
 from keras import optimizers
 from keras import layers
 from keras import losses
 from keras.models import Sequential
 from keras.layers import Dense
-from keras import backend as K
+import tensorflow as tf
 import numpy as np
 import random
 import zmq
@@ -30,10 +30,15 @@ model.add(Dense(16, activation=leakyrelu))
 model.add(Dense(16, activation=leakyrelu))
 model.add(Dense(2, activation="linear"))
 
+# find the tip of the arm for each row of [base angle, elbow angle]
+# (the first index is which sample in the batch it is, and the second index is which angle)
+def forwardKinematics(angles):
+    base = angles[:, 0]; elbow = angles[:, 1]
+    return tf.stack([tf.sin(base) + tf.sin(base + elbow), tf.cos(base) + tf.cos(base + elbow)], axis=1)
+
+# compare where the tips end up instead of the angles, since different angles can reach the same place
 def FKLoss(y_true, y_pred):
-    y_true = K.concatenate([K.sin(y_true[0]) + K.sin(y_true[0] + y_true[1]), K.cos(y_true[0]) + K.cos(y_true[0] + y_true[1])])
-    y_pred = K.concatenate([K.sin(y_pred[0]) + K.sin(y_pred[0] + y_pred[1]), K.cos(y_pred[0]) + K.cos(y_pred[0] + y_pred[1])])
-    return losses.mean_squared_error(y_true, y_pred)
+    return losses.mean_squared_error(forwardKinematics(y_true), forwardKinematics(y_pred))
 
 model.compile(loss=FKLoss, optimizer="adam", metrics=['accuracy'])
 

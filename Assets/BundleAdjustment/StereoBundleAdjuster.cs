@@ -47,7 +47,8 @@ public class StereoBundleAdjuster : MonoBehaviour {
       }
 
       Matrix4x4 iterationStep = solver.SolveKabsch(refPoints, inPoints, true);
-      cameras[2].parent.position += iterationStep.GetVector3();
+      //(This transform rotates around the world's origin, so it moves the rig's position as well)
+      cameras[2].parent.position = iterationStep.MultiplyPoint3x4(cameras[2].parent.position);
       cameras[2].parent.rotation = iterationStep.GetQuaternion() * cameras[2].parent.rotation;
     }
     Profiler.EndSample();
